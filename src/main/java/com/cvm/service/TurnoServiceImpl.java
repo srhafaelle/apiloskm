@@ -2,9 +2,11 @@ package com.cvm.service;
 import com.cvm.dto.ProductoStockResponse;
 import com.cvm.dto.TurnoAperturaRequest;
 import com.cvm.dto.TurnoResponse;
+import com.cvm.model.CargaInsumo;
 import com.cvm.model.EstadoTurno;
 import com.cvm.model.Turno;
 import com.cvm.model.Venta;
+import com.cvm.repository.CargaInsumoRepository;
 import com.cvm.repository.TurnoRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
@@ -21,7 +23,7 @@ public class TurnoServiceImpl implements TurnoService {
 
     private final TurnoRepository turnoRepository;
     private final VentaRepository ventaRepository;
-
+    private final CargaInsumoRepository cargaInsumoRepository;
     private final ProductoService productoService;
 
     @Override
@@ -36,9 +38,10 @@ public class TurnoServiceImpl implements TurnoService {
                 .map(p -> new Turno.ResumenInsumo(
                         p.getProductoId(),
                         p.getNombreProducto() != null ? p.getNombreProducto() : "Desconocido",
-                        0.0, // totalLitrosEntregados arranca en 0
-                        p.getStockInicial(), // Stock inicial viene de Flutter (Request)
-                        0.0  // stockFinal aún no se conoce al abrir
+                        0.0, // totalLitros entregados arranca en 0
+                        p.getStockInicial(), // Stock inicial viene de flutter (request)
+                        0.0,  // stock final
+                        0.0
                 ))
                 .collect(Collectors.toList());
 
@@ -72,10 +75,23 @@ public class TurnoServiceImpl implements TurnoService {
         // 1. Obtener el stock físico real actual de los tanques al momento de cerrar
         List<ProductoStockResponse> stocksAlCierre = productoService.getStockPorPunto(turno.getPuntoDistribucionId());
 
+
+           //1.2 buscamos carga de insumos durante el turno
+        List<CargaInsumo> cargasDelTurno = cargaInsumoRepository.findByPuntoDistribucionIdAndFechaDeRecepcionBetween(
+                turno.getPuntoDistribucionId(),
+                turno.getFechaApertura(),
+                LocalDateTime.now()
+        );
         // 2. Actualizar el stock final en el resumen del turno
         if (turno.getResumenInsumos() != null) {
             for (Turno.ResumenInsumo insumo : turno.getResumenInsumos()) {
-                // Buscamos cuánto quedó de ese producto en la estación
+                // Calcular cuánto se recibió de este producto
+                double recibido = cargasDelTurno.stream()
+                        .filter(c -> c.getProductoId().equals(insumo.getProductoId()))
+                        .mapToDouble(CargaInsumo::getLitrajeRecibido)
+                        .sum();
+                insumo.setStockRecibido(recibido);
+
                 double stockFisicoReal = stocksAlCierre.stream()
                         .filter(s -> s.getProductoId().equals(insumo.getProductoId()))
                         .mapToDouble(ProductoStockResponse::getStockActual)
@@ -104,6 +120,7 @@ public class TurnoServiceImpl implements TurnoService {
         response.setFechaApertura(turno.getFechaApertura());
         response.setFechaCierre(turno.getFechaCierre());
         response.setTotalOroRecaudado(turno.getTotalOroRecaudado());
+        response.setTotalUsdtRecaudado(turno.getTotalUsdtRecaudado());
         response.setCantidadOperaciones(turno.getCantidadOperaciones());
         response.setPuntoDistribucionId(turno.getPuntoDistribucionId());
         response.setResumenInsumos(turno.getResumenInsumos());

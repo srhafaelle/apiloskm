@@ -24,6 +24,7 @@ public class Producto {
     private String descripcion;
     private String unidad;
     private Double precioOro;
+    private Double precioUsdt;
 
     @Builder.Default
     private boolean activo = true;

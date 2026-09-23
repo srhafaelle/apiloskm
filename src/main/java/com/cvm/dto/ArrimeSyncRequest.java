@@ -15,11 +15,10 @@ public class ArrimeSyncRequest {
     private String sectorMineroId;
     private TipoDeArrime tipoDeArrime;
 
-    // Puede venir nulo si es INSCRIPCION, pero es OBLIGATORIO si es DRAGA
     private Double produccion;
+    private Double pesoBruto;
+    private Double ley;
 
-    // Lo que Flutter calculó (aunque el backend siempre tiene la última palabra)
     private Double montoOro;
-
     private LocalDateTime fechaCobroLocal;
 }

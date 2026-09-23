@@ -9,7 +9,7 @@ public enum TipoDeArrime {
     ALFOMBRA,
     TANQUILLA
     ,ESPONTANEO,
-    PORCENTAJE_DIARIO
-
-
+    PORCENTAJE_DIARIO,
+    ABONO_CUOTA,
+    FUNDICION
 }

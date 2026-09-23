@@ -33,11 +33,11 @@ public class Turno {
     // Totales del Turno (Se actualizan con cada venta)
     @Builder.Default
     private Double totalOroRecaudado = 0.0;
-
     @Builder.Default
-    private Integer cantidadOperaciones = 0; // Cuántos despachos se hicieron
+    private Double totalUsdtRecaudado = 0.0;
+    @Builder.Default
+    private Integer cantidadOperaciones = 0;
 
-    // Resumen detallado por insumo para el cierre de caja
     @Builder.Default
     private List<ResumenInsumo> resumenInsumos = new ArrayList<>();
 
@@ -49,10 +49,9 @@ public class Turno {
         private String productoId;
         private String nombreProducto;
         private Double totalLitrosEntregados;
-
-        // --- NUEVOS CAMPOS AÑADIDOS ---
         private Double stockInicial;
         private Double stockFinal;
+        private Double stockRecibido;
     }
 
 }

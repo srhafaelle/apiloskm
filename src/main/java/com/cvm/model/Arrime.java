@@ -47,6 +47,8 @@ public class Arrime {
     private LocalDateTime fechaCobroLocal;
 
     private Double produccion;
+    private Double pesoBruto;
+    private Double ley;
     private Double montoOro;
 
     // Cuándo llegó este dato al servidor MongoDB

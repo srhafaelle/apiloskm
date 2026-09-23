@@ -34,4 +34,6 @@ public class VentaRequest {
 
     @NotNull(message = "El monto en oro es obligatorio")
     private Double montoOro;
+    @NotNull(message = "el monto en usdt es obligatorio")
+    private  Double montoUsdt;
 }

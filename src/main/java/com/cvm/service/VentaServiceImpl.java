@@ -58,9 +58,13 @@ public class VentaServiceImpl implements VentaService {
 
         // 4. Calcular costo (solo si no es subsidio)
         Double costoTotalOro = 0.0;
+        Double costoTotalUsdt = 0.0;
         if (request.getTipoVenta() != TipoVenta.SUBSIDIO) {
             costoTotalOro = request.getMontoOro() != null ? request.getMontoOro() :
                     producto.getPrecioOro() * request.getCantidadSolicitada();
+            costoTotalUsdt = request.getMontoUsdt() != null ? request.getMontoUsdt() :
+                    producto.getPrecioUsdt() * request.getCantidadSolicitada();
+
             // Acumular histórico de oro recaudado
             Double historico = producto.getOroRecaudadoHistorico() != null ? producto.getOroRecaudadoHistorico() : 0.0;
             producto.setOroRecaudadoHistorico(historico + costoTotalOro);
@@ -72,6 +76,7 @@ public class VentaServiceImpl implements VentaService {
         // 5. Actualizar turno (estadísticas de caja)
         if (request.getTipoVenta() != TipoVenta.CREDITO && request.getTipoVenta() != TipoVenta.SUBSIDIO) {
             turnoActivo.setTotalOroRecaudado(turnoActivo.getTotalOroRecaudado() + costoTotalOro);
+            turnoActivo.setTotalUsdtRecaudado(turnoActivo.getTotalUsdtRecaudado() + costoTotalUsdt);
         }
         turnoActivo.setCantidadOperaciones(turnoActivo.getCantidadOperaciones() + 1);
 
@@ -91,7 +96,8 @@ public class VentaServiceImpl implements VentaService {
                     producto.getNombre(),
                     request.getCantidadSolicitada(),
                     0.0, // stockInicial (Arrancó en 0 porque no estaba en la apertura)
-                    0.0  // stockFinal (Se calculará al cerrar el turno)
+                    0.0, // stockFinal (Se calculará al cerrar el turno)
+                    0.0
             ));
         }
         turnoRepository.save(turnoActivo);
@@ -113,6 +119,7 @@ public class VentaServiceImpl implements VentaService {
                 .nombreChofer(request.getNombreChofer())
                 .direccionDestino(request.getDireccionDestino())
                 .montoTotalOro(costoTotalOro)
+                .usdt(costoTotalUsdt)
                 .mineroId(request.getMineroId())
                 .beneficiarioId(request.getBeneficiarioId())
                 .beneficiarioNombre(request.getBeneficiarioNombre())
@@ -188,6 +195,8 @@ public class VentaServiceImpl implements VentaService {
 
         // Sumar el oro al turno de caja actual
         turnoActivo.setTotalOroRecaudado(turnoActivo.getTotalOroRecaudado() + venta.getMontoTotalOro());
+        Double usdtPagado = venta.getUsdt() != null ? venta.getUsdt() : 0.0;
+        turnoActivo.setTotalUsdtRecaudado(turnoActivo.getTotalUsdtRecaudado() + usdtPagado);
         turnoRepository.save(turnoActivo);
 
         // Marcar la deuda como pagada

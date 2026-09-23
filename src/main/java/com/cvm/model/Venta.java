@@ -51,6 +51,8 @@ public class Venta {
 
     private Boolean pagada;
 
+    private Double usdt;
+
     public Double getCantidadPendiente() {
         double solicitada = this.cantidadSolicitada != null ? this.cantidadSolicitada : 0.0;
         double entregada = this.cantidadEntregada != null ? this.cantidadEntregada : 0.0;

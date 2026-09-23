@@ -34,13 +34,19 @@ public class ArrimeServiceImpl implements ArrimeService {
 
         // 2. LÓGICA DE NEGOCIO: Cálculo estricto del monto
         Double montoFinalOro = request.getMontoOro();
+        Double pesoBrutoFinal = request.getPesoBruto() != null ? request.getPesoBruto() : request.getProduccion();
+        Double leyFinal = request.getLey();
 
-        if (request.getTipoDeArrime() == TipoDeArrime.DRAGA) {
-            if (request.getProduccion() == null || request.getProduccion() <= 0) {
-                throw new IllegalArgumentException("Para el cobro de DRAGA, la producción es obligatoria y mayor a 0.");
+        if (leyFinal != null && leyFinal > 0 && pesoBrutoFinal != null && pesoBrutoFinal > 0) {
+            // Ejemplo: Barra de 100g con ley 905.2 -> 100 * (905.2 / 1000) = 90.52g de Oro Fino
+            montoFinalOro = pesoBrutoFinal * (leyFinal / 1000.0);
+        }
+        // Escenario B: Es Material Bruto de DRAGA (Se cobra el 5% estándar)
+        else if (request.getTipoDeArrime() == TipoDeArrime.DRAGA) {
+            if (pesoBrutoFinal == null || pesoBrutoFinal <= 0) {
+                throw new IllegalArgumentException("Para el cobro de DRAGA, el peso bruto (producción) es obligatorio y mayor a 0.");
             }
-            // El backend recalcula el 5% para evitar trampas
-            montoFinalOro = request.getProduccion() * 0.05;
+            montoFinalOro = pesoBrutoFinal * 0.05;
         }
 
         // 3. Construimos el registro
@@ -53,7 +59,9 @@ public class ArrimeServiceImpl implements ArrimeService {
                 .sectorMineroId(request.getSectorMineroId())
                 .tipoDeArrime(request.getTipoDeArrime())
                 .produccion(request.getProduccion())
-                .montoOro(montoFinalOro)
+                .pesoBruto(pesoBrutoFinal) // Guardamos el peso bruto
+                .ley(leyFinal)             // Guardamos la ley
+                .montoOro(montoFinalOro)   // Peso Fino
                 .contralor(contralorEmail)
                 .fechaCobroLocal(fechaOperacion)
                 .build();

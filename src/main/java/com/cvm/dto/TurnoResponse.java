@@ -17,6 +17,7 @@ public class TurnoResponse {
     private LocalDateTime fechaApertura;
     private LocalDateTime fechaCierre;
     private Double totalOroRecaudado;
+    private Double totalUsdtRecaudado;
     private Integer cantidadOperaciones;
     private String puntoDistribucionId;
     private List<Turno.ResumenInsumo> resumenInsumos;
