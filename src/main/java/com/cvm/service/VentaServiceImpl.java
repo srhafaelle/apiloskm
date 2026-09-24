@@ -212,4 +212,9 @@ public class VentaServiceImpl implements VentaService {
                 java.util.Arrays.asList(EstadoVenta.PENDIENTE_ENTREGA, EstadoVenta.ENTREGA_PARCIAL)
         );
     }
+
+    @Override
+    public List<Venta> findByTurnoId(String turnoId) {
+        return ventaRepository.findByTurnoId(turnoId);
+    }
 }

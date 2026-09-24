@@ -42,17 +42,12 @@ public class VentaController {
 
     // Endpoint para reimpresión de guía
     @GetMapping("/{id}")
-    public Venta obtenerVentas(@PathVariable String id) {
-        // Necesitarás inyectar VentaRepository y hacer findById, o exponer en el servicio.
-        // Por ahora lo dejo como idea; implementa similar.
-
+    public Venta obtenerVentaPorId(@PathVariable String id) {
         return ventaService.findById(id);
     }
-
     @GetMapping("/all")
-    public List<Venta> obtenerVentas(){
-
-          return ventaService.findAll();
+    public List<Venta> obtenerTodasLasVentas(){
+        return ventaService.findAll();
     }
 //comentario dde cambio
 
@@ -96,5 +91,11 @@ public class VentaController {
             @RequestParam int month,
             @RequestParam int year) {
         return ResponseEntity.ok(ventaService.findByMonthAndYear(month, year));
+    }
+
+    // --- NUEVO ENDPOINT OPTIMIZADO ---
+    @GetMapping("/turno/{turnoId}")
+    public ResponseEntity<List<Venta>> obtenerVentasPorTurno(@PathVariable String turnoId) {
+        return ResponseEntity.ok(ventaService.findByTurnoId(turnoId));
     }
 }

@@ -19,6 +19,7 @@ public interface VentaService{
     List<Venta> obtenerVentasPendientesDeDespacho();
     Venta procesarDespachoFisico(String ventaId, Double cantidadDespachada);
     List<Venta> findByMonthAndYear(int month, int year);
+    List<Venta> findByTurnoId(String turnoId);
 
 
 }
