@@ -5,7 +5,10 @@ import com.cvm.dto.ProductoRequest;
 import com.cvm.dto.ProductoStockResponse;
 import com.cvm.model.CargaInsumo;
 import com.cvm.model.Producto;
+
+import java.time.LocalDateTime;
 import java.util.List;
+import java.util.Map;
 
 public interface ProductoService {
     //comentario dde cambio
@@ -16,4 +19,5 @@ public interface ProductoService {
     Producto transferirStock(String productoId, String origenId, String destinoId, String nombreDestino, Double cantidad);
     List<ProductoStockResponse> getStockPorPunto(String puntoId);
     List<CargaInsumo> getHistorialCargas(String productoId);
+    Map<String, Object> obtenerTrazabilidad(String productoId, LocalDateTime inicio, LocalDateTime fin);
 }

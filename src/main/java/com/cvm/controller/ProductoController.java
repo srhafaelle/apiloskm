@@ -14,6 +14,7 @@ import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.*;
 
+import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Map;
 
@@ -73,5 +74,18 @@ public class ProductoController {
     @GetMapping("/{id}/cargas")
     public ResponseEntity<List<CargaInsumo>> getHistorialCargas(@PathVariable String id) {
         return ResponseEntity.ok(productoService.getHistorialCargas(id));
+    }
+
+    // En ProductoController.java
+    @GetMapping("/{id}/trazabilidad")
+    public ResponseEntity<Map<String, Object>> obtenerTrazabilidad(
+            @PathVariable String id,
+            @RequestParam String fechaInicio,
+            @RequestParam String fechaFin) {
+
+        LocalDateTime inicio = LocalDateTime.parse(fechaInicio);
+        LocalDateTime fin = LocalDateTime.parse(fechaFin);
+
+        return ResponseEntity.ok(productoService.obtenerTrazabilidad(id, inicio, fin));
     }
 }
