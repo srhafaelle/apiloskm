@@ -2,10 +2,7 @@ package com.cvm.service;
 
 import com.cvm.dto.VentaRequest;
 import com.cvm.model.*;
-import com.cvm.repository.ProductoRepository;
-import com.cvm.repository.PuntoDistribucionRepository;
-import com.cvm.repository.TurnoRepository;
-import com.cvm.repository.VentaRepository;
+import com.cvm.repository.*;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -21,6 +18,8 @@ public class VentaServiceImpl implements VentaService {
     private final ProductoRepository productoRepository;
     private final PuntoDistribucionRepository puntoDistribucionRepository;
     private final TurnoRepository turnoRepository;
+    private  final CargaInsumoRepository cargaInsumoRepository;
+    private final VentaTrazabilidadRepository trazabilidadRepository;
     @Override
     @Transactional
     public Venta procesarVenta(VentaRequest request, String emailCajero) {
@@ -128,7 +127,53 @@ public class VentaServiceImpl implements VentaService {
                 .pagada(request.getTipoVenta() != TipoVenta.CREDITO)
                 .build();
 
-        return ventaRepository.save(nuevaVenta);
+        Venta ventaGuardada = ventaRepository.save(nuevaVenta);
+
+// ========================================================================
+        // 7. MOTOR FIFO: TRAZABILIDAD INTELIGENTE DE INSUMOS
+        // ========================================================================
+        if (request.getCantidadSolicitada() != null && request.getCantidadSolicitada() > 0) {
+            double litrosPorAsignar = request.getCantidadSolicitada();
+
+            // Buscar facturas (gandolas) con saldo a favor usando el nuevo método
+            List<CargaInsumo> ingresosDisponibles = cargaInsumoRepository
+                    .findByProductoIdAndPuntoDistribucionIdAndLitrosDisponiblesGreaterThanOrderByFechaDeRecepcionAsc(
+                            producto.getId(), centro.getId(), 0.0);
+
+            for (CargaInsumo ingreso : ingresosDisponibles) {
+                if (litrosPorAsignar <= 0) break; // Si ya asignamos todos los litros, terminamos
+
+                double litrosATomar = Math.min(litrosPorAsignar, ingreso.getLitrosDisponibles());
+
+                // 1. Restarle los litros a la gandola y actualizarla
+                ingreso.setLitrosDisponibles(ingreso.getLitrosDisponibles() - litrosATomar);
+                cargaInsumoRepository.save(ingreso);
+
+                // 2. Crear el registro Pivot de trazabilidad
+                VentaTrazabilidad trazabilidad = VentaTrazabilidad.builder()
+                        .ingresoStockId(ingreso.getId())
+                        .numeroDeFactura(ingreso.getNumeroDeFactura())
+                        .ventaId(ventaGuardada.getId())
+                        .mineroId(request.getMineroId())
+                        .beneficiarioNombre(request.getBeneficiarioNombre())
+                        .cantidadAsignada(litrosATomar)
+                        .fechaAsignacion(LocalDateTime.now())
+                        .build();
+
+                trazabilidadRepository.save(trazabilidad);
+
+                // 3. Restar a nuestro contador pendiente
+                litrosPorAsignar -= litrosATomar;
+            }
+
+            if (litrosPorAsignar > 0) {
+                System.out.println("ATENCIÓN: Se vendieron " + litrosPorAsignar + " litros sin respaldo en el historial de facturas.");
+            }
+        }
+
+        return ventaGuardada;
+
+
     }
 
     // ========================================================================

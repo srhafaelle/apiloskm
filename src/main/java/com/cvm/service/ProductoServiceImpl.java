@@ -30,6 +30,7 @@ public class ProductoServiceImpl implements ProductoService {
     @Override
     public Producto createProducto(ProductoRequest request) {
         Producto producto = Producto.builder()
+
                 .nombre(request.getNombre())
                 .descripcion(request.getDescripcion())
                 .unidad(request.getUnidad().toUpperCase())
@@ -100,6 +101,7 @@ public class ProductoServiceImpl implements ProductoService {
                 .fechaDeFacturacion(request.getFechaDeFacturacion())
                 .litrajeDeFactura(request.getLitrajeDeFactura())
                 .litrajeRecibido(request.getLitrajeRecibido())
+                .litrosDisponibles(request.getLitrajeRecibido())
                 .observacion(request.getObservacion())
                 .usuarioReceptor(usuarioReceptor)
                 .build();
@@ -164,108 +166,31 @@ public class ProductoServiceImpl implements ProductoService {
     }
 
 
-    // ========================================================================
-    // MOTOR LÓGICO FIFO CON LOGS EXTREMOS (GANDOLA VS VENTAS)
-    // ========================================================================
     @Override
     public Map<String, Object> obtenerTrazabilidad(String productoId, LocalDateTime inicio, LocalDateTime fin) {
-        System.out.println("\n[BACKEND LOG] ===============================================");
-        System.out.println("[BACKEND LOG] 🚀 INICIANDO ANÁLISIS DE TRAZABILIDAD FIFO");
-        System.out.println("[BACKEND LOG] Producto ID: " + productoId);
-        System.out.println("[BACKEND LOG] 📅 Rango de Búsqueda -> Desde: " + inicio + " | Hasta: " + fin);
 
         Producto producto = productoRepository.findById(productoId)
                 .orElseThrow(() -> new RuntimeException("Producto no encontrado"));
-        System.out.println("[BACKEND LOG] ✅ Producto encontrado: " + producto.getNombre());
 
-        // 1. Traer cargas
+        // 1. Obtener Cargas en Rango
         List<CargaInsumo> cargasEnRango = cargaInsumoRepository.findByProductoIdOrderByFechaDeRecepcionDesc(productoId).stream()
                 .filter(c -> c.getFechaDeRecepcion() != null && !c.getFechaDeRecepcion().isBefore(inicio) && !c.getFechaDeRecepcion().isAfter(fin))
                 .sorted(Comparator.comparing(CargaInsumo::getFechaDeRecepcion))
                 .collect(Collectors.toList());
 
-        System.out.println("[BACKEND LOG] 🚛 Cargas (Gandolas) encontradas en este rango: " + cargasEnRango.size());
-        for (CargaInsumo c : cargasEnRango) {
-            System.out.println("   -> Fac: " + c.getNumeroDeFactura() + " | Fecha: " + c.getFechaDeRecepcion() + " | Lts: " + c.getLitrajeRecibido());
-        }
-
-        // 2. Traer ventas
+        // 2. Obtener Ventas en Rango
         List<Venta> ventasEnRango = ventaRepository.findAll().stream()
                 .filter(v -> v.getProductoId().equals(productoId))
                 .filter(v -> v.getFechaVenta() != null && !v.getFechaVenta().isBefore(inicio) && !v.getFechaVenta().isAfter(fin))
                 .sorted(Comparator.comparing(Venta::getFechaVenta))
                 .collect(Collectors.toList());
 
-        System.out.println("[BACKEND LOG] 🧾 Ventas (Tickets) encontradas en este rango: " + ventasEnRango.size());
-
-        List<Map<String, Object>> resultadoCargas = new ArrayList<>();
-        int ventaIndex = 0;
-        double ventaPendienteProcesar = 0.0;
-        Venta ventaActual = null;
-
-        // 3. Cruzar cargas con ventas
-        for (CargaInsumo carga : cargasEnRango) {
-            double stockCarga = carga.getLitrajeRecibido() != null ? carga.getLitrajeRecibido() : 0.0;
-            double stockInicial = stockCarga;
-            List<Map<String, Object>> ticketsDistribuidos = new ArrayList<>();
-            LocalDateTime fechaAgotamiento = null;
-
-            System.out.println("\n[BACKEND LOG] 🔄 Procesando Gandola Fac: " + carga.getNumeroDeFactura() + " | Stock Inicial: " + stockInicial);
-
-            while (stockCarga > 0 && ventaIndex < ventasEnRango.size()) {
-                if (ventaActual == null) {
-                    ventaActual = ventasEnRango.get(ventaIndex);
-                    ventaPendienteProcesar = ventaActual.getCantidadSolicitada() != null ? ventaActual.getCantidadSolicitada() : 0.0;
-                }
-
-                if (ventaPendienteProcesar <= 0) {
-                    ventaIndex++;
-                    ventaActual = null;
-                    continue;
-                }
-
-                double aDescontar = Math.min(stockCarga, ventaPendienteProcesar);
-                stockCarga -= aDescontar;
-                ventaPendienteProcesar -= aDescontar;
-
-                Map<String, Object> ticketInfo = new HashMap<>();
-                ticketInfo.put("fechaVenta", ventaActual.getFechaVenta().toString());
-                ticketInfo.put("guia", ventaActual.getNumeroGuia() != null ? ventaActual.getNumeroGuia() : "S/N");
-                ticketInfo.put("beneficiario", ventaActual.getBeneficiarioNombre());
-                ticketInfo.put("litrosDescontados", aDescontar);
-                ticketsDistribuidos.add(ticketInfo);
-
-                System.out.println("   --> 📉 Descontando " + aDescontar + " Lts para ticket: " + ventaActual.getNumeroGuia() + " (" + ventaActual.getBeneficiarioNombre() + ")");
-
-                if (stockCarga == 0) {
-                    fechaAgotamiento = ventaActual.getFechaVenta();
-                    System.out.println("   --> ⚠️ GANDOLA AGOTADA EL: " + fechaAgotamiento);
-                }
-
-                if (ventaPendienteProcesar == 0) {
-                    ventaIndex++;
-                    ventaActual = null;
-                }
-            }
-
-            Map<String, Object> cargaMap = new HashMap<>();
-            cargaMap.put("factura", carga.getNumeroDeFactura());
-            cargaMap.put("fechaRecepcion", carga.getFechaDeRecepcion().toString());
-            cargaMap.put("litrosRecibidos", stockInicial);
-            cargaMap.put("litrosSobrantes", stockCarga);
-            cargaMap.put("fechaAgotamiento", fechaAgotamiento != null ? fechaAgotamiento.toString() : "AÚN CON STOCK");
-            cargaMap.put("distribucion", ticketsDistribuidos);
-
-            resultadoCargas.add(cargaMap);
-        }
-
+        // 3. Empaquetar y enviar al Frontend
         Map<String, Object> response = new HashMap<>();
-        response.put("producto", producto.getNombre());
+        response.put("nombreProducto", producto.getNombre());
         response.put("rango", inicio.toLocalDate() + " al " + fin.toLocalDate());
-        response.put("cargas", resultadoCargas);
-
-        System.out.println("[BACKEND LOG] ✅ PROCESO FINALIZADO. Enviando JSON al Frontend.");
-        System.out.println("[BACKEND LOG] ===============================================\n");
+        response.put("cargas", cargasEnRango);
+        response.put("ventas", ventasEnRango);
 
         return response;
     }

@@ -7,9 +7,10 @@ public enum TipoDeArrime {
     DRAGA,
     BOMBA,
     ALFOMBRA,
-    TANQUILLA
-    ,ESPONTANEO,
+    TANQUILLA,
+    ESPONTANEO,
     PORCENTAJE_DIARIO,
     ABONO_CUOTA,
-    FUNDICION
+    FUNDICION,
+    JUMBO
 }
