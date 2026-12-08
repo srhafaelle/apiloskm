@@ -56,6 +56,15 @@ public class MineroController {
     }
 
 
-
+    @GetMapping("/buscar")
+    public ResponseEntity<MineroDTO> buscarMineroPorCedula(@RequestParam String cedula) {
+        try {
+            MineroDTO perfil = mineroService.obtenerPerfilPorCedula(cedula);
+            return ResponseEntity.ok(perfil);
+        } catch (RuntimeException e) {
+            // Si el servicio lanza excepción (no encontrado), devolvemos un 404 Not Found limpio
+            return ResponseEntity.status(HttpStatus.NOT_FOUND).build();
+        }
+    }
 
 }

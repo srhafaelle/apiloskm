@@ -4,6 +4,7 @@ import com.cvm.dto.MineroDTO;
 import com.cvm.dto.MineroRequest;
 import com.cvm.model.*;
 import com.cvm.repository.ArrimeRepository;
+import com.cvm.repository.BrigadaMineraRepository;
 import com.cvm.repository.MineroRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
@@ -19,6 +20,7 @@ public class MineroServiceImpl implements MineroService {
 
     private final MineroRepository mineroRepository;
     private final ArrimeRepository arrimeRepository;
+    private final BrigadaMineraRepository brigadaRepository;
 
     @Override
     public Minero createMinero(MineroRequest request) {
@@ -100,6 +102,14 @@ public class MineroServiceImpl implements MineroService {
                 .filter(a -> a.getTipoDeArrime() != TipoDeArrime.INSCRIPCION)
                 .mapToDouble(Arrime::getMontoOro)
                 .sum();
+        // 3. NUEVO: Lógica de Exclusividad (Buscar Nombre de Brigada)
+        String nombreBrigada = null;
+        if (minero.getBrigadaActualId() != null && !minero.getBrigadaActualId().isEmpty()) {
+            // Buscamos la brigada en la BD para sacar su nombre comercial
+            nombreBrigada = brigadaRepository.findById(minero.getBrigadaActualId())
+                    .map(BrigadaMinera::getNombreBrigada)
+                    .orElse("Brigada No Encontrada / Eliminada");
+        }
 
         return MineroDTO.builder()
                 .id(minero.getId())
@@ -118,6 +128,9 @@ public class MineroServiceImpl implements MineroService {
                 .oroPagadoHastaLaFecha(oroPagadoInscripcion) // Solo para saber la inscripción
                 .deudaInscripcionRestante(deudaInscripcion)
                 .inscripcionSolvente(solvente)
+                // Campos de Exclusividad inyectados al DTO:
+                .brigadaActualId(minero.getBrigadaActualId())
+                .brigadaActualNombre(nombreBrigada)
 
                 .build();
     }
@@ -152,5 +165,15 @@ public class MineroServiceImpl implements MineroService {
         // Al traer solo 15 mineros por página, el problema "N+1" se reduce a solo 15 consultas,
         // lo cual Mongo resuelve en milisegundos sin colapsar el servidor.
         return minerosPage.map(minero -> obtenerPerfilMinero(minero.getId()));
+    }
+
+    @Override
+    public MineroDTO obtenerPerfilPorCedula(String cedula) {
+        // 1. Buscamos el minero por su cédula
+        Minero minero = mineroRepository.findByCedula(cedula)
+                .orElseThrow(() -> new RuntimeException("Minero no encontrado con la cédula: " + cedula));
+
+        // 2. Reutilizamos toda la lógica que ya creaste para generar el DTO completo
+        return obtenerPerfilMinero(minero.getId());
     }
 }

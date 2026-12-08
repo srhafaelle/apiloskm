@@ -6,8 +6,11 @@ import lombok.Data;
 
 @Data
 public class PlanArrimeRequest {
-    //comentario dde cambio
+
     @NotNull(message = "La cuota mensual es obligatoria")
-    @Min(value = 1, message = "La cuota mensual debe ser mayor a 0")
+    @Min(value = 0, message = "La cuota mensual no puede ser negativa") // Cambiado a 0 para permitir exoneración temporal
     private Double cuotaMensualAsignada;
+
+    // Opcional: Un motivo de por qué se cambió (útil para auditoría gerencial)
+    private String motivoAjuste;
 }

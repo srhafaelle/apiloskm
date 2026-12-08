@@ -47,6 +47,10 @@ public class Minero {
     @Builder.Default
     private Double cuotaInscripcionOro = 20.0; // Valor fijo de inscripción
 
+
+    private String brigadaActualNombre;
+
+
     // --- UBICACIONES Y EQUIPOS ---
     // Sectores generales a los que pertenece (si aplica)
     @Builder.Default

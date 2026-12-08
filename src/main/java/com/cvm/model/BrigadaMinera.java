@@ -1,5 +1,4 @@
 package com.cvm.model;
-
 import com.fasterxml.jackson.annotation.JsonIgnore;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
@@ -8,13 +7,9 @@ import lombok.NoArgsConstructor;
 import org.springframework.data.annotation.Id;
 import org.springframework.data.mongodb.core.index.Indexed;
 import org.springframework.data.mongodb.core.mapping.Document;
+
 import java.time.LocalDateTime;
-import java.util.ArrayList;
-import java.util.HashSet;
-import java.util.List;
-import java.util.Set;
-import java.util.UUID;
-import java.util.stream.Collectors;
+import java.util.*;
 
 @Data
 @Builder
@@ -22,48 +17,57 @@ import java.util.stream.Collectors;
 @AllArgsConstructor
 @Document(collection = "brigadas")
 public class BrigadaMinera {
-    //comentario dde cambio
+
     @Id
     private String id;
 
-    private String nombreBrigada; // Por ahora será el número asignado al minero responsable
+    private String nombreBrigada;
+
+    // Datos de ubicación
+    private String municipio;
+    private String parroquia;
+    private String areaExtraccion;
 
     @Indexed(unique = true)
-    private String numeroUnicoRegistro; // Ejemplo: BRG-A8F93K (Para el QR)
+    private String numeroUnicoRegistro;
 
     @Builder.Default
     private LocalDateTime fechaRegistro = LocalDateTime.now();
-    // ===== NUEVA ESTRUCTURA DE MIEMBROS =====
-    @Builder.Default
-    private Set<String> fundadoresIds = new HashSet<>();  // máximo 12, inamovibles
 
+    // ===== ESTRUCTURA DE VOCERÍAS (ACTA) =====
     @Builder.Default
-    private Set<String> empleadosIds = new HashSet<>();
-    // ==========================================
-    // CONTROL DE INSCRIPCIÓN Y PAGOS EN ORO
-    // ==========================================
-    @Builder.Default
-    private Double cuotaInscripcionOro = 20.0; // Fijo: 20 gramos
+    private Map<String, String> vocerosPrincipales = new HashMap<>();
 
     @Builder.Default
-    private Double oroPagadoHastaLaFecha = 0.0; // Para permitir abonos parciales
+    private Map<String, String> vocerosAuxiliares = new HashMap<>();
+
+    // ===== LISTA GENERAL DE INTEGRANTES =====
+    @Builder.Default
+    private Set<String> integrantesIds = new HashSet<>();
+
+    // ===== CAPACIDAD OPERATIVA =====
+    @Builder.Default
+    private List<Equipo> equipos = new ArrayList<>();
+
+    private String codigoDebrigada;
 
     // ==========================================
-    // HISTORIAL DE OPERACIONES
-    // ==========================================
-
-
-    // ==========================================
-    // NUEVO: PLAN DE ARRIME MENSUAL
+    // NUEVO: PLAN DE ARRIME MENSUAL (REGLA DE NEGOCIO)
     // ==========================================
     private PlanArrime planArrime;
 
+    // ==========================================
+    // CONTROL DE DEUDA Y AUDITORÍA DE TICKETS
+    // ==========================================
+    @Builder.Default
+    private List<CuotaArrime> historialCuotas = new ArrayList<>();
 
+    @Builder.Default
+    private List<Arrime> historialArrimes = new ArrayList<>();
 
     // ==========================================
-    // MÉTODOS DE UTILIDAD PARA EL DASHBOARD
+    // MÉTODOS DE UTILIDAD
     // ==========================================
-
     public void generarNumeroUnico() {
         if (this.numeroUnicoRegistro == null) {
             String uuidPart = UUID.randomUUID().toString().substring(0, 8).toUpperCase();
@@ -71,21 +75,19 @@ public class BrigadaMinera {
         }
     }
 
-    // Método de utilidad para saber cuánto debe
-    public Double getDeudaRestante() {
-        return Math.max(0, cuotaInscripcionOro - oroPagadoHastaLaFecha);
+    public Double obtenerDeudaTotalArrime() {
+        if (historialCuotas == null) return 0.0;
+        return historialCuotas.stream()
+                .filter(c -> c.getEstado() != EstadoCuota.PAGADA)
+                .mapToDouble(CuotaArrime::getSaldoPendiente)
+                .sum();
     }
-
-    // Método de utilidad para saber si puede recibir despachos
-    public boolean inscripcionSolvente() {
-        return oroPagadoHastaLaFecha >= cuotaInscripcionOro;
-    }
-    // Calcula toda la deuda acumulada sumando las cuotas pendientes y vencidas
 
     @JsonIgnore
     public Set<String> getTodosLosMinerosIds() {
-        Set<String> todos = new HashSet<>(fundadoresIds);
-        todos.addAll(empleadosIds);
+        Set<String> todos = new HashSet<>(integrantesIds);
+        if (vocerosPrincipales != null) todos.addAll(vocerosPrincipales.values());
+        if (vocerosAuxiliares != null) todos.addAll(vocerosAuxiliares.values());
         return todos;
     }
 }

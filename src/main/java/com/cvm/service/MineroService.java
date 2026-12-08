@@ -23,5 +23,5 @@ public interface MineroService {
 
     Page<MineroDTO> obtenerTodosLosPerfiles(Pageable pageable, String search);
 
-
+    MineroDTO obtenerPerfilPorCedula(String cedula);
 }

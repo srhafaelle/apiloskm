@@ -2,8 +2,11 @@ package com.cvm.service;
 
 import com.cvm.dto.ArrimeSyncRequest;
 import com.cvm.model.Arrime;
+import com.cvm.model.CuotaArrime;
+import com.cvm.model.EstadoCuota;
 import com.cvm.model.TipoDeArrime;
 import com.cvm.repository.ArrimeRepository;
+import com.cvm.repository.BrigadaMineraRepository;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
@@ -21,6 +24,7 @@ import java.util.Optional;
 public class ArrimeServiceImpl implements ArrimeService {
 
     private final ArrimeRepository arrimeRepository;
+    private final BrigadaMineraRepository brigadaRepository;
 
     @Override
     @Transactional
@@ -65,6 +69,39 @@ public class ArrimeServiceImpl implements ArrimeService {
                 .contralor(contralorEmail)
                 .fechaCobroLocal(fechaOperacion)
                 .build();
+
+        // ---------------------------------------------------------
+        // NUEVA LÓGICA: ABONO A LA DEUDA DE LA BRIGADA
+        // ---------------------------------------------------------
+        if (request.getBrigadaId() != null && !request.getBrigadaId().isEmpty()) {
+            brigadaRepository.findById(request.getBrigadaId()).ifPresent(brigada -> {
+                double montoAPagar = nuevoArrime.getMontoOro();
+
+                // Recorremos las cuotas pendientes de más antigua a más nueva
+                for (CuotaArrime cuota : brigada.getHistorialCuotas()) {
+                    if (montoAPagar <= 0) break;
+                    if (cuota.getEstado() == EstadoCuota.PAGADA) continue;
+
+                    double deudaCuota = cuota.getSaldoPendiente();
+                    if (montoAPagar >= deudaCuota) {
+                        // Paga la cuota completa
+                        cuota.setMontoPagadoOro(cuota.getMontoExigidoOro());
+                        cuota.setEstado(EstadoCuota.PAGADA);
+                        cuota.setFechaPagoCompletado(LocalDateTime.now());
+                        montoAPagar -= deudaCuota;
+                    } else {
+                        // Paga un abono parcial
+                        cuota.setMontoPagadoOro(cuota.getMontoPagadoOro() + montoAPagar);
+                        cuota.setEstado(EstadoCuota.PARCIAL);
+                        montoAPagar = 0; // Se acabó el oro
+                    }
+                }
+                // Guardamos el ticket en el historial de la brigada y guardamos la brigada
+                brigada.getHistorialArrimes().add(nuevoArrime);
+                brigadaRepository.save(brigada);
+            });
+        }
+
 
         arrimeRepository.save(nuevoArrime);
     }

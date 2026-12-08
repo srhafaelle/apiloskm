@@ -9,7 +9,6 @@ import java.util.Optional;
 public interface MineroRepository extends MongoRepository<Minero, String> {
     Optional<Minero> findByCedula(String cedula);
     boolean existsByCedula(String cedula);
-    // NUEVO MÉTODO PARA BUSCAR Y PAGINAR
-    Page<Minero> findByCedulaContaining(
-            String cedula, String nombres, String apellidos, Pageable pageable);
+    Page<Minero> findByCedulaContaining(String cedula, String nombres, String apellidos, Pageable pageable);
+
 }

@@ -34,4 +34,10 @@ public class MineroDTO {
     private boolean inscripcionSolvente;
     private Double litrosCompradosCicloActual;
     private Double deudaArrimeTotal;
+
+    // ==========================================
+    // NUEVO: DATOS DE EXCLUSIVIDAD DE BRIGADA
+    // ==========================================
+    private String brigadaActualId;
+    private String brigadaActualNombre;
 }

@@ -9,6 +9,7 @@ public class ArrimeSyncRequest {
     private String mineroNombre;
     private String mineroCedula;
 
+    private String brigadaId;
     // El código único temporal que genera Flutter (ej. V123-AE-040826)
     private String numeroSeguimiento;
 
